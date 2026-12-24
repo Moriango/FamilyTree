@@ -2,6 +2,8 @@
 
 Kin is a browser-based family tree for recording relatives, portraits, birthdays, and stories. Select two people to see how they are related, or explore the colored lines connecting parents and children.
 
+The live site is **https://moriango.github.io/FamilyTree/**. Family data stays in that browser. It is not uploaded to GitHub.
+
 ## Requirements
 
 - [Node.js](https://nodejs.org/) 24 or 26, with npm. Node.js 26 was used to verify this project. The installed test runner also supports Node.js 22.12 or later within the 22.x release line.
@@ -12,11 +14,11 @@ Kin is a Vue application, not a Python application. Dependencies are managed by 
 
 ## Getting started
 
-1. Clone or download this repository and open a terminal in the project folder. If cloning, replace `YOUR_REPOSITORY_URL` with the GitHub repository URL:
+1. Clone or download this repository and open a terminal in the project folder:
 
    ```sh
-   git clone YOUR_REPOSITORY_URL
-   cd family-tree
+   git clone https://github.com/Moriango/FamilyTree.git
+   cd FamilyTree
    ```
 
    If your cloned folder has a different name, use that name instead.
