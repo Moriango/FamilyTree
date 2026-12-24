@@ -34,7 +34,7 @@ function label(list: Person[]): string {
   <div v-if="person" class="overlay" role="presentation" @click.self="$emit('close')">
     <aside class="panel" role="dialog" aria-modal="true" :aria-label="person.name">
       <button type="button" class="quiet close" @click="$emit('close')">Close</button>
-      <div class="portrait" :style="{ background: avatarColor(person.name) }">
+      <div class="portrait" :class="{ 'has-photo': person.photo }" :style="{ background: avatarColor(person.name) }">
         <img v-if="person.photo" :src="person.photo" :alt="`${person.name} portrait`" />
         <span v-else>{{ monogram(person.name) }}</span>
       </div>
@@ -93,7 +93,7 @@ function label(list: Person[]): string {
   overflow: auto;
   border-radius: 20px;
   background: var(--paper);
-  padding: 28px 24px;
+  padding: 64px 24px 28px;
 }
 
 .close {
@@ -117,10 +117,15 @@ function label(list: Person[]): string {
   font-size: 64px;
 }
 
+.portrait.has-photo {
+  height: min(55vh, 360px);
+}
+
 .portrait img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  padding: 12px;
+  object-fit: contain;
 }
 
 .eyebrow {

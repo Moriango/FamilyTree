@@ -112,7 +112,8 @@ defineEmits<{
 .photo img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  padding: 8px;
+  object-fit: contain;
 }
 
 .sex {
