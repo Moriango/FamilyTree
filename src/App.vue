@@ -94,10 +94,12 @@ function showToolbar() {
 
 function scheduleToolbarHide() {
   window.clearTimeout(toolbarTimer)
-  if (!people.value.length || toolbarHovered.value || toolbar.value?.contains(document.activeElement)) return
+  if (!people.value.length || toolbarHovered.value) return
   toolbarTimer = window.setTimeout(() => {
     toolbarOpen.value = false
-  }, 5000)
+    const focused = document.activeElement
+    if (focused instanceof HTMLElement && toolbar.value?.contains(focused)) focused.blur()
+  }, 1500)
 }
 
 function onTopPointerMove(event: PointerEvent) {
@@ -118,8 +120,7 @@ function onToolbarLeave() {
 
 function onToolbarFocusOut(event: FocusEvent) {
   if (event.relatedTarget instanceof Node && toolbar.value?.contains(event.relatedTarget)) return
-  // Focus has moved out by the time the timer is scheduled.
-  void nextTick(scheduleToolbarHide)
+  if (toolbarOpen.value) scheduleToolbarHide()
 }
 
 watch(() => people.value.length, (count, previous) => {
@@ -362,6 +363,9 @@ async function importTree(event: Event) {
       @pointerdown="showToolbar"
       @focusin="showToolbar"
       @focusout="onToolbarFocusOut"
+      @keydown="showToolbar"
+      @input="showToolbar"
+      @change="showToolbar"
     >
       <div>
         <p class="mark">Kin</p>
