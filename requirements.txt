@@ -1,0 +1,11 @@
+# Kin is a Node.js / Vue application, not a Python application.
+# This file is informational; do not use pip to install this project.
+#
+# Runtime and development requirements:
+# - Node.js 24 or 26, with npm (Node.js 26 was used to verify this project).
+# - A modern browser with JavaScript and IndexedDB enabled.
+# - An internet connection for the initial dependency installation.
+#
+# Install JavaScript dependencies with: npm ci
+# package.json lists the dependencies; package-lock.json pins their versions.
+# See README.md for setup, usage, backup, and privacy instructions.
