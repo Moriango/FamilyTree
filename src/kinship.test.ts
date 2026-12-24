@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { describeConnection } from './kinship'
-import { layoutTree } from './layout'
+import { CARD_H, CARD_W, layoutTree } from './layout'
 import { syncChildren } from './people'
 import { samplePeople } from './sample'
 import type { Person } from './types'
@@ -176,7 +176,7 @@ describe('layoutTree', () => {
       for (let j = i + 1; j < layout.nodes.length; j += 1) {
         const a = layout.nodes[i]
         const b = layout.nodes[j]
-        const overlaps = a.x < b.x + 168 && a.x + 168 > b.x && a.y < b.y + 214 && a.y + 214 > b.y
+        const overlaps = a.x < b.x + CARD_W && a.x + CARD_W > b.x && a.y < b.y + CARD_H && a.y + CARD_H > b.y
         expect(overlaps).toBe(false)
       }
     }

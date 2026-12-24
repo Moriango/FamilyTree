@@ -68,6 +68,15 @@ export function describeConnection(people: Person[], fromId: string, toId: strin
   }
 }
 
+export function relationTerm(people: Person[], fromId: string, toId: string): string {
+  if (fromId === toId) return ''
+  const byId = new Map(people.map((person) => [person.id, person]))
+  if (!byId.has(fromId) || !byId.has(toId)) return ''
+  const hops = findPath(people, fromId, toId)
+  if (!hops) return ''
+  return compress(byId, fromId, toId, hops) ?? possessiveChain(byId, hops)
+}
+
 export function stepLabel(step: Step): string {
   if (step === 'parent') return 'Parent'
   if (step === 'child') return 'Child'

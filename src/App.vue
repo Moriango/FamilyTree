@@ -2,10 +2,13 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import BioPanel from './components/BioPanel.vue'
 import ConnectionBar from './components/ConnectionBar.vue'
+import FamilyPanel from './components/FamilyPanel.vue'
 import LinePanel from './components/LinePanel.vue'
 import PersonForm from './components/PersonForm.vue'
 import TreeBoard from './components/TreeBoard.vue'
-import { loadState, normalize, saveState } from './db'
+import { loadExportTarget, loadFamilyPhotos, loadState, normalize, saveExportTarget, saveFamilyPhotos, saveState, type ExportTarget } from './db'
+import { exportFilename, migrateFamilyPhotos, normalizeFamilyPhotos } from './family'
+import { saveFamilyFile } from './filesave'
 import { describeConnection } from './kinship'
 import type { Connector } from './layout'
 import { createPerson, removePerson, syncChildren, syncPeople } from './people'
@@ -36,13 +39,18 @@ const query = ref('')
 const toolbarOpen = ref(false)
 const toolbar = ref<HTMLElement | null>(null)
 const toolbarHovered = ref(false)
-const notice = ref('Portraits and bios stay in this browser. Export a backup before you clear the tree.')
+const notice = ref('Portraits, family photos, and bios stay in this browser. Export a backup before you clear the tree.')
+const familyOpen = ref(false)
+const familyPhotos = ref<Record<string, string>>({})
+const familyPersonId = ref<string | null>(null)
+const familyScopeId = ref<string | null>(null)
+const exportTarget = ref<ExportTarget | null>(null)
+const displayPhotos = computed(() => migrateFamilyPhotos(people.value, familyPhotos.value))
 let toolbarTimer = 0
 
 const toolbarVisible = computed(() => people.value.length === 0 || toolbarOpen.value)
 const active = computed(() => people.value.find((person) => person.id === activeId.value) ?? null)
 const meId = computed(() => people.value.find((person) => person.isMe)?.id ?? '')
-const namedPeople = computed(() => [...people.value].sort((a, b) => a.name.localeCompare(b.name)))
 const connection = computed(() => {
   if (!anchorId.value || !pairedId.value) return null
   const me = people.value.find((person) => person.isMe)
@@ -69,6 +77,8 @@ onMounted(async () => {
   window.addEventListener('keyup', onMenuKey)
   window.addEventListener('pointermove', onTopPointerMove)
   const state = await loadState()
+  const [photos, target] = await Promise.all([loadFamilyPhotos(), loadExportTarget()])
+  exportTarget.value = target
   if (!state.people.length && !state.seeded) {
     const sample = samplePeople()
     await saveState(sample, true)
@@ -76,6 +86,7 @@ onMounted(async () => {
   } else {
     people.value = state.people
   }
+  await persistFamilyPhotos(photos)
   ready.value = true
 })
 
@@ -104,7 +115,7 @@ function scheduleToolbarHide() {
 
 function onTopPointerMove(event: PointerEvent) {
   if (event.pointerType !== 'mouse' || event.buttons || event.clientY > 24) return
-  if (formDraft.value || activeId.value || lineView.value) return
+  if (formDraft.value || activeId.value || lineView.value || familyOpen.value) return
   if (!toolbarOpen.value) showToolbar()
 }
 
@@ -142,6 +153,7 @@ function onEscape(event: KeyboardEvent) {
   resetConnection()
   if (formDraft.value) formDraft.value = null
   if (activeId.value) activeId.value = null
+  if (familyOpen.value) familyOpen.value = false
 }
 
 function onEmptyDouble(event: MouseEvent) {
@@ -199,6 +211,7 @@ function clearSelection() {
   pairedId.value = null
   focusId.value = null
   lineView.value = null
+  familyPersonId.value = null
 }
 
 async function findPerson(id: string) {
@@ -287,6 +300,7 @@ async function onSave(person: Person, created: Person[], childIds: string[]) {
   const next = syncChildren(syncPeople(people.value, person, created), person.id, childIds)
   people.value = next
   await saveState(next, true)
+  await persistFamilyPhotos()
   formDraft.value = null
   activeId.value = person.id
   anchorId.value = person.id
@@ -300,13 +314,17 @@ async function onRemove() {
   const next = removePerson(people.value, active.value.id)
   people.value = next
   await saveState(next, true)
+  await persistFamilyPhotos()
   clearSelection()
 }
 
 async function startMine() {
   if (people.value.length && !confirm('Replace this tree with an empty one? Export first if you want a backup.')) return
   people.value = []
+  familyPhotos.value = {}
+  familyOpen.value = false
   await saveState([], true)
+  await saveFamilyPhotos({})
   clearSelection()
   formDraft.value = createPerson({ isMe: true, name: '' })
 }
@@ -315,20 +333,65 @@ async function loadSample() {
   if (people.value.length && !confirm('Replace the current tree with the fictional sample?')) return
   const sample = samplePeople()
   people.value = sample
+  familyPhotos.value = {}
   await saveState(sample, true)
+  await saveFamilyPhotos({})
   clearSelection()
+  familyPersonId.value = sample.find((person) => person.isMe)?.id ?? null
   notice.value = 'Sample family loaded. It is fictional.'
 }
 
-function exportTree() {
-  const blob = new Blob([JSON.stringify({ version: 1, people: people.value }, null, 2)], { type: 'application/json' })
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = 'family-tree.json'
-  link.click()
-  URL.revokeObjectURL(url)
-  notice.value = 'Exported. That file contains family details. Do not commit it to a public repo.'
+function openFamily(id?: string) {
+  familyScopeId.value = id ?? null
+  if (id) familyPersonId.value = id
+  else if (!familyPersonId.value || !people.value.some((person) => person.id === familyPersonId.value)) {
+    familyPersonId.value = people.value.find((person) => person.isMe)?.id ?? null
+  }
+  familyOpen.value = true
+}
+
+async function onFamilyPhoto(headId: string, photo: string | null) {
+  const next = { ...displayPhotos.value }
+  if (photo) next[headId] = photo
+  else delete next[headId]
+  familyPhotos.value = next
+  await saveFamilyPhotos(next)
+}
+
+async function persistFamilyPhotos(photos = familyPhotos.value) {
+  const next = migrateFamilyPhotos(people.value, photos)
+  familyPhotos.value = next
+  await saveFamilyPhotos(next)
+}
+
+async function exportTree() {
+  const filename = exportFilename(people.value)
+  const photos = migrateFamilyPhotos(people.value, familyPhotos.value)
+  if (!samePhotos(photos, familyPhotos.value)) {
+    familyPhotos.value = photos
+    void saveFamilyPhotos(photos)
+  }
+  const blob = new Blob([JSON.stringify({ version: 2, people: people.value, families: photos }, null, 2)], { type: 'application/json' })
+  const result = await saveFamilyFile(blob, filename, exportTarget.value?.handle ?? null, exportTarget.value?.filename ?? '')
+  if (result.method === 'cancelled') return
+  if (result.handle) {
+    const target = { handle: result.handle, filename }
+    exportTarget.value = target
+    void saveExportTarget(target)
+  }
+  if (result.method === 'overwrite') {
+    notice.value = `Exported ${result.filename}, replacing the saved file. Do not commit it to a public repo.`
+  } else if (result.method === 'picker') {
+    notice.value = `Exported ${result.filename}. Later exports replace this file while your last name stays the same. Do not commit it to a public repo.`
+  } else {
+    notice.value = `Exported ${filename}. This browser may save a new copy instead of replacing the old file. Do not commit it to a public repo.`
+  }
+}
+
+function samePhotos(left: Record<string, string>, right: Record<string, string>): boolean {
+  const leftKeys = Object.keys(left)
+  const rightKeys = Object.keys(right)
+  return leftKeys.length === rightKeys.length && leftKeys.every((key) => left[key] === right[key])
 }
 
 async function importTree(event: Event) {
@@ -337,11 +400,14 @@ async function importTree(event: Event) {
   input.value = ''
   if (!file) return
   try {
-    const data = JSON.parse(await file.text()) as { people?: Partial<Person>[] }
+    const data = JSON.parse(await file.text()) as { people?: Partial<Person>[]; families?: unknown }
     if (!Array.isArray(data.people)) throw new Error('That file is not a family tree export.')
     const next = data.people.map((person) => normalize(person))
+    const photos = migrateFamilyPhotos(next, normalizeFamilyPhotos(data.families))
     people.value = next
+    familyPhotos.value = photos
     await saveState(next, true)
+    await saveFamilyPhotos(photos)
     clearSelection()
     notice.value = `Imported ${next.length} people.`
   } catch (reason) {
@@ -390,19 +456,13 @@ async function importTree(event: Event) {
       <div class="tools">
         <button type="button" @click="startMine">Start my tree</button>
         <button type="button" class="secondary" @click="openNew">Add person</button>
+        <button type="button" class="secondary" @click="openFamily()">Family</button>
         <button type="button" class="secondary" @click="exportTree">Export</button>
         <label class="secondary file">
           Import
           <input type="file" accept="application/json,.json" @change="importTree" />
         </label>
         <button type="button" class="ghost" @click="loadSample">Sample</button>
-        <label v-if="namedPeople.length" class="zoom">
-          You
-          <select :value="meId" aria-label="Who you are" @change="setMe(($event.target as HTMLSelectElement).value)">
-            <option value="" disabled>Choose yourself</option>
-            <option v-for="person in namedPeople" :key="person.id" :value="person.id">{{ person.name }}</option>
-          </select>
-        </label>
         <label class="zoom">
           Theme
           <select v-model="theme" aria-label="Theme" @change="onTheme">
@@ -431,12 +491,12 @@ async function importTree(event: Event) {
       />
       <section v-else class="empty">
         <h1>Start with yourself.</h1>
-        <p>Add a person, mark them as you, then add parents by name. Click two cards to see the relationship. Double-click a card to open the bio. Press Escape, Alt, or Ctrl, or double-click empty space, to show the menu.</p>
+        <p>Add a person, mark them as you, then add parents by name. Click two cards to see the relationship. Double-click a card to open the bio. Choose Family to see each family group. Press Escape, Alt, or Ctrl, or double-click empty space, to show the menu.</p>
         <button type="button" @click="openNew">Add the first person</button>
       </section>
     </main>
 
-    <BioPanel :person="active" :people="people" @edit="openEdit" @remove="onRemove" @close="closeBio" @make-me="active && setMe(active.id)" />
+    <BioPanel :person="active" :people="people" @edit="openEdit" @remove="onRemove" @close="closeBio" @make-me="active && setMe(active.id)" @family="active && openFamily(active.id)" />
     <LinePanel
       v-if="lineView"
       :color="lineView.color"
@@ -454,6 +514,16 @@ async function importTree(event: Event) {
       :people="people"
       @save="onSave"
       @close="formDraft = null"
+    />
+    <FamilyPanel
+      v-if="familyOpen"
+      :people="people"
+      :photos="displayPhotos"
+      :selected-id="familyPersonId"
+      :scope-id="familyScopeId"
+      @close="familyOpen = false"
+      @select="familyPersonId = $event"
+      @photo="onFamilyPhoto"
     />
   </div>
 </template>

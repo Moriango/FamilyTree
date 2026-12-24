@@ -40,22 +40,23 @@ The first visit loads a fictional sample family. Use **Start my tree** to replac
 ## Using the tree
 
 - **Show the toolbar:** Move the mouse to the top of the page, double-click an empty area, or press Escape, Alt, or Ctrl. It slides away after you leave it and it is no longer in use. It stays open when the tree is empty.
-- **Add and edit people:** Choose **Add person**. Double-click a card to open its profile, then choose **Edit**. Add photos, bios, birthdays, parents, children, and multiple spouses in the form. Click **Save** to keep changes.
-- **Change who you are:** Choose a person from the toolbar's **You** menu, or open their profile and choose **This is me**.
+- **Add and edit people:** Choose **Add person**. Double-click a card to open its profile, then choose **Edit**. Add photos, bios, birthdays, parents, children, and multiple spouses in the form. A bio can include a markdown link, such as `[obituary](https://example.com)`. Click **Save** to keep changes.
+- **Change who you are:** Double-click a card to open its profile, then choose **This is me**.
 - **See a relationship:** Single-click two different cards. A banner describes their connection. Click empty chart space, choose **Clear** on the banner, or press Escape to clear the selection.
 - **Explore a line:** Click a colored line to see the people it connects.
 - **Move and zoom:** Drag an empty part of the chart to pan. Scroll up to zoom in and down to zoom out.
 - **Search and themes:** Use the toolbar to find a person or choose a theme.
+- **Family groups:** Choose **Family** in the toolbar to see every family. Choose **Family tree** on a profile to see only the families that person belongs to. Groups stay on this tree; the chart does not switch. Each group is headed by the oldest person with no parents recorded. It lists their blood relatives and the people who married those relatives. A person can be in more than one group. Add a photo to a group. The opened person shows their ancestors, aunts and uncles, siblings and their children, and descendants. A spouse's extended family is not included unless those people are also direct relatives.
 
 Children with recorded birthdays are arranged by birth date; a birth year alone can also be entered. If a relationship is missing or incorrect, check the recorded parent and spouse links.
 
 ## Your data and backups
 
-- Family data, including photos and bios, is stored in this browser's IndexedDB. It is not automatically shared with other people, devices, browsers, or computers. A theme preference is stored in browser local storage.
+- Family data, including portraits, family-group photos, and bios, is stored in this browser's IndexedDB. It is not automatically shared with other people, devices, browsers, or computers. A theme preference is stored in browser local storage.
 - Browser storage is tied to the exact origin: protocol, hostname, and port. For example, `http://localhost:5173` and `http://127.0.0.1:5173` are separate stores. Use the same address each time.
 - Changes normally survive a refresh or browser restart. Clearing site data, private browsing, storage restrictions, or a full disk can remove or prevent saved data. If IndexedDB is unavailable, the app may fall back to temporary memory without a warning; data in that mode is lost on refresh or close.
-- Use **Export** regularly to save `family-tree.json` somewhere safe. The file contains private family details and photos. **Import** replaces the current tree immediately, without a confirmation prompt; export the current tree first if you need it.
-- To give someone a copy, send them an export through a channel you trust. They can run Kin and import it into their own browser; later edits do not sync automatically. They can then choose themselves using **You**.
+- Use **Export** regularly. The file is named from the last name of the person marked **You**, for example `Rivera family tree.json`. In Chrome or Edge, the first export asks where to save it, and later exports replace that file while the last name stays the same. Other browsers download the file and may keep an extra copy instead of replacing it. The file contains private family details and photos. **Import** replaces the current tree and family photos immediately, without a confirmation prompt; export the current tree first if you need it.
+- To give someone a copy, send them an export through a channel you trust. They can run Kin and import it into their own browser; later edits do not sync automatically. They can then open their profile and choose **This is me**.
 - Before pushing to GitHub, check `git status` and the files you are uploading. Do not commit family exports, private photos, or other sensitive information. The existing `.gitignore` does **not** automatically ignore family exports. Keep backups outside the repository or add appropriate ignore rules. Removing a committed file later does not remove it from Git history.
 
 ## Development

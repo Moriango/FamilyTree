@@ -1,17 +1,32 @@
+import { normalizeFamilyPhotos } from './family'
 import type { Gender, Person } from './types'
 
 const DB_NAME = 'kin-family-tree'
-const DB_VERSION = 1
+const DB_VERSION = 2
 const PEOPLE = 'people'
 const META = 'meta'
+const HANDLES = 'handles'
 
 interface MetaRow {
   key: string
   value: string
 }
 
+interface HandleRow {
+  key: string
+  handle: FileSystemFileHandle
+  filename: string
+}
+
+export interface ExportTarget {
+  handle: FileSystemFileHandle
+  filename: string
+}
+
 let memoryPeople: Person[] | null = null
 let memorySeeded = false
+let memoryPhotos: Record<string, string> = {}
+let memoryExport: ExportTarget | null = null
 let useMemory = false
 
 export async function loadState(): Promise<{ people: Person[]; seeded: boolean }> {
@@ -51,6 +66,48 @@ export function storageIsLocalOnly(): boolean {
   return useMemory
 }
 
+export async function loadFamilyPhotos(): Promise<Record<string, string>> {
+  if (useMemory || !canUseDb()) return { ...memoryPhotos }
+  try {
+    const db = await openDb()
+    return await readPhotos(db)
+  } catch {
+    return { ...memoryPhotos }
+  }
+}
+
+export async function saveFamilyPhotos(photos: Record<string, string>): Promise<void> {
+  memoryPhotos = photos
+  if (useMemory || !canUseDb()) return
+  try {
+    const db = await openDb()
+    await writePhotos(db, photos)
+  } catch {
+    // Keep the in-memory copy for this session without abandoning the tree database.
+  }
+}
+
+export async function loadExportTarget(): Promise<ExportTarget | null> {
+  if (useMemory || !canUseDb()) return memoryExport
+  try {
+    const db = await openDb()
+    return await readExportTarget(db)
+  } catch {
+    return memoryExport
+  }
+}
+
+export async function saveExportTarget(target: ExportTarget): Promise<void> {
+  memoryExport = target
+  if (useMemory || !canUseDb()) return
+  try {
+    const db = await openDb()
+    await writeExportTarget(db, target)
+  } catch {
+    // The handle remains in memory for this session.
+  }
+}
+
 function canUseDb(): boolean {
   return typeof indexedDB !== 'undefined'
 }
@@ -62,6 +119,7 @@ function openDb(): Promise<IDBDatabase> {
       const db = request.result
       if (!db.objectStoreNames.contains(PEOPLE)) db.createObjectStore(PEOPLE, { keyPath: 'id' })
       if (!db.objectStoreNames.contains(META)) db.createObjectStore(META, { keyPath: 'key' })
+      if (!db.objectStoreNames.contains(HANDLES)) db.createObjectStore(HANDLES, { keyPath: 'key' })
     }
     request.onsuccess = () => resolve(request.result)
     request.onerror = () => reject(request.error)
@@ -83,6 +141,60 @@ function readSeeded(db: IDBDatabase): Promise<boolean> {
     const request = tx.objectStore(META).get('seeded')
     request.onsuccess = () => resolve(Boolean((request.result as MetaRow | undefined)?.value))
     request.onerror = () => reject(request.error)
+  })
+}
+
+function readPhotos(db: IDBDatabase): Promise<Record<string, string>> {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(META, 'readonly')
+    const request = tx.objectStore(META).get('familyPhotos')
+    request.onsuccess = () => {
+      const raw = (request.result as MetaRow | undefined)?.value
+      if (!raw) {
+        resolve({})
+        return
+      }
+      try {
+        resolve(normalizeFamilyPhotos(JSON.parse(raw)))
+      } catch {
+        resolve({})
+      }
+    }
+    request.onerror = () => reject(request.error)
+  })
+}
+
+function writePhotos(db: IDBDatabase, photos: Record<string, string>): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(META, 'readwrite')
+    tx.oncomplete = () => resolve()
+    tx.onerror = () => reject(tx.error)
+    tx.objectStore(META).put({ key: 'familyPhotos', value: JSON.stringify(photos) } satisfies MetaRow)
+  })
+}
+
+function readExportTarget(db: IDBDatabase): Promise<ExportTarget | null> {
+  return new Promise((resolve, reject) => {
+    if (!db.objectStoreNames.contains(HANDLES)) {
+      resolve(null)
+      return
+    }
+    const tx = db.transaction(HANDLES, 'readonly')
+    const request = tx.objectStore(HANDLES).get('export')
+    request.onsuccess = () => {
+      const row = request.result as HandleRow | undefined
+      resolve(row?.handle && row.filename ? { handle: row.handle, filename: row.filename } : null)
+    }
+    request.onerror = () => reject(request.error)
+  })
+}
+
+function writeExportTarget(db: IDBDatabase, target: ExportTarget): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(HANDLES, 'readwrite')
+    tx.oncomplete = () => resolve()
+    tx.onerror = () => reject(tx.error)
+    tx.objectStore(HANDLES).put({ key: 'export', handle: target.handle, filename: target.filename } satisfies HandleRow)
   })
 }
 

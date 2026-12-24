@@ -182,7 +182,7 @@ function submit() {
       </label>
       <label>
         Bio
-        <textarea v-model="person.bio" rows="4" placeholder="A few sentences someone else could read." />
+        <textarea v-model="person.bio" rows="4" placeholder="A few sentences. Add a link as [alias](https://example.com)." />
       </label>
       <div class="row">
         <label>
