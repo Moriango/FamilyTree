@@ -41,7 +41,7 @@ The first visit loads a fictional sample family. Use **Start my tree** to replac
 
 ## Using the tree
 
-- **Show the toolbar:** Move the mouse to the top of the page, double-click an empty area, or press Escape, Alt, or Ctrl. It slides away after you leave it and it is no longer in use. It stays open when the tree is empty.
+- **Show the toolbar:** Choose **Menu** at the top of the page to keep it open, and **Hide menu** to close it. You can also move the mouse to the top, double-click an empty area, or press Escape, Alt, or Ctrl. Unless it is pinned open, it slides away after you leave it.
 - **Add and edit people:** Choose **Add person**. Double-click a card to open its profile, then choose **Edit**. Add photos, bios, birthdays, parents, children, and multiple spouses in the form. A bio can include a markdown link, such as `[obituary](https://example.com)`. Click **Save** to keep changes.
 - **Change who you are:** Double-click a card to open its profile, then choose **This is me**.
 - **See a relationship:** Single-click two different cards. A banner describes their connection. Click empty chart space, choose **Clear** on the banner, or press Escape to clear the selection.

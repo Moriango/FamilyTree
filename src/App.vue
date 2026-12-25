@@ -37,8 +37,11 @@ const theme = ref<ThemeId>(loadTheme())
 const themes = THEMES
 const query = ref('')
 const toolbarOpen = ref(false)
+const toolbarPinned = ref(false)
+const toolbarDismissed = ref(false)
 const toolbar = ref<HTMLElement | null>(null)
 const toolbarHovered = ref(false)
+let ignoreTopReveal = false
 const notice = ref('Portraits, family photos, and bios stay in this browser. Export a backup before you clear the tree.')
 const familyOpen = ref(false)
 const familyPhotos = ref<Record<string, string>>({})
@@ -48,7 +51,11 @@ const exportTarget = ref<ExportTarget | null>(null)
 const displayPhotos = computed(() => migrateFamilyPhotos(people.value, familyPhotos.value))
 let toolbarTimer = 0
 
-const toolbarVisible = computed(() => people.value.length === 0 || toolbarOpen.value)
+const toolbarVisible = computed(() => {
+  if (toolbarPinned.value) return true
+  if (toolbarDismissed.value) return toolbarOpen.value
+  return people.value.length === 0 || toolbarOpen.value
+})
 const active = computed(() => people.value.find((person) => person.id === activeId.value) ?? null)
 const meId = computed(() => people.value.find((person) => person.isMe)?.id ?? '')
 const connection = computed(() => {
@@ -103,9 +110,28 @@ function showToolbar() {
   scheduleToolbarHide()
 }
 
+function toggleToolbar() {
+  if (toolbarVisible.value) {
+    toolbarPinned.value = false
+    toolbarDismissed.value = true
+    toolbarOpen.value = false
+    toolbarHovered.value = false
+    ignoreTopReveal = true
+    window.clearTimeout(toolbarTimer)
+    const focused = document.activeElement
+    if (focused instanceof HTMLElement && toolbar.value?.contains(focused)) focused.blur()
+    return
+  }
+  toolbarDismissed.value = false
+  toolbarPinned.value = true
+  toolbarOpen.value = true
+  window.clearTimeout(toolbarTimer)
+}
+
 function scheduleToolbarHide() {
   window.clearTimeout(toolbarTimer)
-  if (!people.value.length || toolbarHovered.value) return
+  if (toolbarPinned.value || toolbarHovered.value) return
+  if (!people.value.length && !toolbarDismissed.value) return
   toolbarTimer = window.setTimeout(() => {
     toolbarOpen.value = false
     const focused = document.activeElement
@@ -114,7 +140,8 @@ function scheduleToolbarHide() {
 }
 
 function onTopPointerMove(event: PointerEvent) {
-  if (event.pointerType !== 'mouse' || event.buttons || event.clientY > 24) return
+  if (event.clientY > 40) ignoreTopReveal = false
+  if (event.pointerType !== 'mouse' || event.buttons || event.clientY > 24 || ignoreTopReveal || toolbarPinned.value) return
   if (formDraft.value || activeId.value || lineView.value || familyOpen.value) return
   if (!toolbarOpen.value) showToolbar()
 }
@@ -418,6 +445,15 @@ async function importTree(event: Event) {
 
 <template>
   <div v-if="ready" class="app" @dblclick="onEmptyDouble">
+    <button
+      type="button"
+      class="toolbar-toggle"
+      :aria-expanded="toolbarVisible"
+      :aria-label="toolbarVisible ? 'Hide toolbar' : 'Show toolbar'"
+      @click="toggleToolbar"
+    >
+      {{ toolbarVisible ? 'Hide menu' : 'Menu' }}
+    </button>
     <header
       ref="toolbar"
       class="toolbar"
@@ -491,7 +527,7 @@ async function importTree(event: Event) {
       />
       <section v-else class="empty">
         <h1>Start with yourself.</h1>
-        <p>Add a person, mark them as you, then add parents by name. Click two cards to see the relationship. Double-click a card to open the bio. Choose Family to see each family group. Press Escape, Alt, or Ctrl, or double-click empty space, to show the menu.</p>
+        <p>Add a person, mark them as you, then add parents by name. Click two cards to see the relationship. Double-click a card to open the bio. Choose Menu at the top to show or hide the toolbar.</p>
         <button type="button" @click="openNew">Add the first person</button>
       </section>
     </main>
@@ -534,6 +570,24 @@ async function importTree(event: Event) {
   height: 100vh;
   flex-direction: column;
   overflow: hidden;
+}
+
+.toolbar-toggle {
+  position: fixed;
+  top: 0;
+  left: 50%;
+  z-index: 5;
+  border: 1px solid var(--line);
+  border-top: 0;
+  border-radius: 0 0 12px 12px;
+  background: var(--paper);
+  padding: 6px 14px;
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  box-shadow: 0 8px 18px var(--shadow);
+  transform: translateX(-50%);
 }
 
 .toolbar {
